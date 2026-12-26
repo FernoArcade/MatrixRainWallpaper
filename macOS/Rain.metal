@@ -8,33 +8,84 @@ uint hashRain(uint x) {
     return x^(x>>16);
 }
 // Original 1999. Layer scales follow matrix_engine.h ComputeLayerSpec.
-fragment float4 rain(float4 p [[position]], constant float4 &params [[buffer(0)]],
+fragment float4 rain(float4 p [[position]], constant float4 *uniforms [[buffer(0)]],
                      texture2d<float> atlas [[texture(0)]]) {
     constexpr sampler filterAtlas(filter::linear);
+    float4 params=uniforms[0];
+    float4 style=uniforms[1]; // speed, density, exposure, pixel size
+    float4 detail=uniforms[2]; // glow, trail length, mutation, maximum length
+    float4 tuning=uniforms[3]; // head fade, gap variation, atlas offset, reserved
+    float3 tint=uniforms[4].rgb;
     float3 rgb=0;
     for(uint layer=0;layer<3;layer++){
         float t=float(layer)*0.5;
-        float size=25.f*params.y*(.38+.80*pow(t,1.15f));
+        float size=style.w*params.y*(.38+.80*pow(t,1.15f));
         float2 grid=p.xy/(size*float2(.78,1))+float2(fract(layer*.618034f),0);
         uint2 cell=uint2(grid);
         uint key=hashRain(cell.x+layer*100003u+uint(params.w));
-        float speed=.85*(7.5+11.5*float(key%1000)/1000.)*(.35+1.05*pow(t,1.1f));
+        float speed=style.x*(7.5+11.5*float(key%1000)/1000.)*(.35+1.05*pow(t,1.1f));
         float head=floor(params.x*speed+float(hashRain(key)%4096));
-        float lengthRows=40.0f*(1.30-.46*t)*(.60+.82*float(hashRain(key+1)%1000)/1000.);
-        float period=lengthRows*(2.3+t*1.7)/.84;
-        float cycle=floor((head-cell.y)/period);
-        float age=floor(head-cell.y-cycle*period);
-        if(age>=lengthRows) continue;
-        uint stream=hashRain(key+as_type<uint>(int(cycle)));
+        // Displace each launch inside a bounded time slot. Check the previous
+        // slot when its trail crosses the boundary into the current one.
+        float period=max(detail.w+3.f,(detail.y+detail.w)*.5f*(2.3f+t*1.7f)/style.y);
+        float distance=head-float(cell.y);
+        int cycle=int(floor(distance/period));
+        uint stream=hashRain(key+uint(cycle));
+        float spread=(period-detail.w-2.f)*tuning.y;
+        float age=distance-floor(float(cycle)*period)-floor(spread*float(hashRain(stream+7)%1024)/1024.f);
+        if(age<0){
+            cycle--;
+            stream=hashRain(key+uint(cycle));
+            age=distance-floor(float(cycle)*period)-floor(spread*float(hashRain(stream+7)%1024)/1024.f);
+        }
+        float lengthRows=mix(detail.y,detail.w,float(hashRain(stream+1)%1024)/1023.f);
+        if(age>=lengthRows || age<0) continue;
         uint id=hashRain(stream+cell.y*137u);
-        uint tick=uint(params.x*(age<2?12.:.25+float(id%20)*.03)+float(id%101)*.01);
-        uint glyph=hashRain(id+tick)%uint(params.z);
+        float phase=params.x*detail.z;
+        uint tick=uint(phase*(age<2?12.:.25+float(id%20)*.03)+float(id%101)*.01);
+        uint glyph=uint(tuning.z)+hashRain(id+tick)%uint(params.z);
+        if(params.z==16.f && tuning.z==111.f && glyph>=121u)glyph+=7u;
         float2 uv=(float2(glyph%16,glyph/16)+fract(grid))/16.;
         float2 ink=atlas.sample(filterAtlas,uv,level(0)).rg;
         float brightness=(.20+1.02*pow(t,1.25f))*(.70+.30*float(id%43)/42.);
-        float3 color=float3(.035,1,.26)*brightness*pow(1.0f-age/lengthRows,1.45f);
-        if(age==0) color=(stream%100<24?float3(.93,1,.96):float3(.24,1.24,.54))*(.55+.8*t);
-        rgb+=color*(ink.r+.80*ink.g);
+        float3 color=tint*brightness*pow(1.0f-age/lengthRows,1.45f);
+        float3 leader=stream%100<24?mix(tint,float3(1.35f),.87f):tint+.22f;
+        float fade=max(0.f,1.f-age/(1.f+tuning.x));
+        color=mix(color,leader*(.65f+.95f*t),fade*fade);
+        float pulse=1.0f+.09f*sin(phase*(1.7f+float(id%19)*.22f)+float(id%97));
+        float halo=ink.g*(age==0?1.65f:1.05f);
+        rgb+=color*pulse*(ink.r+detail.x*.42f*halo);
     }
+    rgb*=style.z;
     return float4(rgb/(1.0f+.24*rgb),1);
+}
+
+// Four bilinear taps cover a 4x4 block. Keep the dark gaps black.
+fragment float4 highlights(float4 p [[position]],texture2d<float> scene [[texture(0)]]) {
+    constexpr sampler s(filter::linear,address::clamp_to_edge);
+    float2 dim=float2(scene.get_width(),scene.get_height());
+    float3 light=0;
+    for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2){
+        float3 c=scene.sample(s,(p.xy*4.f+float2(x,y))/dim).rgb;
+        light+=c*smoothstep(.09f,.62f,max(c.r,max(c.g,c.b)));
+    }
+    return float4(light*.25f,1);
+}
+fragment float4 soften(float4 p [[position]],texture2d<float> inputImage [[texture(0)]],
+                       constant float2 &axis [[buffer(0)]]) {
+    constexpr sampler s(filter::linear,address::clamp_to_edge);
+    float2 dim=float2(inputImage.get_width(),inputImage.get_height());
+    float4 c=inputImage.sample(s,p.xy/dim)*.227027f;
+    for(int i=-1;i<=1;i+=2){
+        c+=inputImage.sample(s,(p.xy+axis*(float(i)*1.384615f))/dim)*.316216f;
+        c+=inputImage.sample(s,(p.xy+axis*(float(i)*3.230769f))/dim)*.070270f;
+    }
+    return c;
+}
+fragment float4 finishRain(float4 p [[position]],texture2d<float> scene [[texture(0)]],
+                           texture2d<float> haze [[texture(1)]], constant float &gain [[buffer(0)]]) {
+    constexpr sampler s(filter::linear,address::clamp_to_edge);
+    float3 base=scene.read(uint2(p.xy)).rgb;
+    float3 glow=haze.sample(s,p.xy/(4.f*float2(haze.get_width(),haze.get_height()))).rgb;
+    return float4(base+gain*1.65f*glow*(1.f-base),1);
 }
