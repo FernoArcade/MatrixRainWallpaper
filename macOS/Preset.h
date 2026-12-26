@@ -18,5 +18,6 @@ static int bounded(int i,double v){
 static int fpsFor(int mode,int lowPower,int hot,int preview){
     if(mode==1)return 30;
     if(mode==2)return 60;
+    if(mode==3)return 45;
     return lowPower||hot||preview?30:60;
 }

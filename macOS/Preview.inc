@@ -10,7 +10,7 @@
 - (void)windowWillClose:(NSNotification *)note { [NSApp terminate:nil]; }
 - (void)run:(Class)cls {
     self.window=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,920,566) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-    self.window.title=@"Matrix Rain Metal  •  Alpha 3";
+    self.window.title=@"Matrix Rain Metal  •  Alpha 4";
     self.window.minSize=NSMakeSize(520,360);
     self.window.releasedWhenClosed=NO;
     self.window.delegate=self;

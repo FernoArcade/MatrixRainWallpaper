@@ -1,6 +1,7 @@
 #import <ScreenSaver/ScreenSaver.h>
 #import <MetalKit/MetalKit.h>
 #import <CoreText/CoreText.h>
+#import <IOKit/ps/IOPowerSources.h>
 #include "Preset.h"
 @interface FAMetalRain : ScreenSaverView <MTKViewDelegate>
 @end
@@ -9,6 +10,11 @@
     id<MTLCommandQueue> queue;
     id<MTLRenderPipelineState> pipeline;
     id<MTLTexture> atlas;
+    id<MTLComputePipelineState> cellPass;
+    id<MTLRenderPipelineState> cached;
+    id<MTLBuffer> cells;
+    BOOL reference,onBattery,usedCache;
+    double powerCheck;
     float count,seed;
     double start,nextFrame;
     NSUInteger submitted;
@@ -84,6 +90,10 @@
     desc.colorAttachments[0].pixelFormat=MTLPixelFormatBGRA8Unorm;
     pipeline=[gpu newRenderPipelineStateWithDescriptor:desc error:&error];
     if(!pipeline)NSLog(@"Rain pipeline %@",error);
+    desc.fragmentFunction=[lib newFunctionWithName:@"cachedRain"];
+    cached=[gpu newRenderPipelineStateWithDescriptor:desc error:&error];
+    cellPass=[gpu newComputePipelineStateWithFunction:[lib newFunctionWithName:@"makeCells"] error:&error];
+    if(!cached||!cellPass)NSLog(@"Alpha 3 fallback: %@",error);
     desc.fragmentFunction=[lib newFunctionWithName:@"highlights"];
     extract=[gpu newRenderPipelineStateWithDescriptor:desc error:&error];
     desc.fragmentFunction=[lib newFunctionWithName:@"soften"];
@@ -111,8 +121,19 @@
 }
 - (int)targetFPS {
     NSProcessInfo *info=NSProcessInfo.processInfo;
-    return fpsFor(mode,info.isLowPowerModeEnabled,info.thermalState>=NSProcessInfoThermalStateSerious,self.isPreview);
+    if(!mode && info.systemUptime>=powerCheck){
+        powerCheck=info.systemUptime+5;
+        CFTypeRef ps=IOPSCopyPowerSourcesInfo();
+        if(ps){
+            CFStringRef source=IOPSGetProvidingPowerSourceType(ps);
+            onBattery=source&&CFEqual(source,CFSTR("Battery Power"));
+            CFRelease(ps);
+        }
+    }
+    return fpsFor(mode,onBattery||info.isLowPowerModeEnabled,info.thermalState>=NSProcessInfoThermalStateSerious,self.isPreview);
 }
+- (void)useReference:(BOOL)value {reference=value;locked=1;}
+- (BOOL)usedCache {return usedCache;}
 - (NSUInteger)submittedFrames {return submitted;}
 - (void)animateOneFrame {
     double now=NSProcessInfo.processInfo.systemUptime;
@@ -136,6 +157,7 @@
     pass.colorAttachments[0].storeAction=MTLStoreActionStore;
     id<MTLRenderCommandEncoder> enc=[cmd renderCommandEncoderWithDescriptor:pass];
     [enc setRenderPipelineState:state];
+    if(state==cached)[enc setFragmentBuffer:cells offset:0 atIndex:1];
     if(length)[enc setFragmentBytes:data length:length atIndex:0];
     [enc setFragmentTexture:src atIndex:0];
     if(other)[enc setFragmentTexture:other atIndex:1];
@@ -157,13 +179,37 @@
     }
     glow=glow&&scene&&bright&&temp;
     int offsets[]={0,190,96,111,111},counts[]={(int)count,66,94,2,16};
-    float params[]={time,self.isPreview?MIN(1.,w/1600.):1.,counts[charset],locked?1999:seed,
+    float params[32]={time,self.isPreview?MIN(1.,w/1600.):1.,counts[charset],locked?1999:seed,
         values[0]*.01f,values[1]*.01f,values[2]*.01f,values[3],
         values[4]*.01f,values[5],values[6]*.01f,values[7],
         values[8],values[9]*.01f,offsets[charset],0,
         (tint>>16)/255.f,((tint>>8)&255)/255.f,(tint&255)/255.f,0};
     id<MTLCommandBuffer> cmd=[queue commandBuffer];
-    [self drawPass:pipeline command:cmd into:glow?scene:target source:atlas second:nil data:params length:sizeof params];
+    // Reserve two border cells for the stagger and subpixel rounding.
+    NSUInteger total=0;
+    for(int i=0;i<3;i++){
+        double step=params[7]*params[1]*(.38+.80*pow(.5*i,1.15));
+        NSUInteger cols=ceil(w/(.78*step))+2,rows=ceil(h/step)+2;
+        params[20+i*4]=total;params[21+i*4]=cols;params[22+i*4]=rows;
+        total+=cols*rows;
+    }
+    usedCache=!reference&&cellPass&&cached&&total<=4194304;
+    if(usedCache&&cells.length<total*16)
+        cells=[queue.device newBufferWithLength:total*16 options:MTLResourceStorageModePrivate];
+    usedCache=usedCache&&cells!=nil;
+    if(usedCache){
+        id<MTLComputeCommandEncoder> compute=[cmd computeCommandEncoder];
+        [compute setComputePipelineState:cellPass];
+        [compute setBytes:params length:sizeof params atIndex:0];
+        [compute setBuffer:cells offset:0 atIndex:1];
+        for(unsigned i=0;i<3;i++){
+            [compute setBytes:&i length:sizeof i atIndex:2];
+            [compute dispatchThreads:MTLSizeMake(params[21+4*i],params[22+4*i],1)
+                threadsPerThreadgroup:MTLSizeMake(16,8,1)];
+        }
+        [compute endEncoding];
+    }
+    [self drawPass:usedCache?cached:pipeline command:cmd into:glow?scene:target source:atlas second:nil data:params length:sizeof params];
     if(glow){
         float x[]={1,0},y[]={0,1};
         [self drawPass:extract command:cmd into:bright source:scene second:nil data:NULL length:0];

@@ -8,7 +8,7 @@
         values[i]=bounded(i,[n isKindOfClass:NSNumber.class]?n.doubleValue:controls[i].initial);
     }
     values[7]=MAX(values[5],values[7]);
-    mode=MIN(2,MAX(0,[saved[@"mode"] intValue]));
+    mode=MIN(3,MAX(0,[saved[@"mode"] intValue]));
     charset=MIN(4,MAX(0,[saved[@"glyphs"] intValue]));
     locked=[saved[@"lock"] boolValue];
     tint=([saved[@"tint"] unsignedIntValue]&0xffffff)?:0x09ff42;
@@ -109,7 +109,7 @@
             NSTextField *caption=[NSTextField labelWithString:j?@"Characters":@"Frame rate"];
             caption.frame=NSMakeRect(24,158-j*34,112,20);[root addSubview:caption];
             NSPopUpButton *menu=[[NSPopUpButton alloc]initWithFrame:NSMakeRect(142,155-j*34,165,27) pullsDown:NO];
-            [menu addItemsWithTitles:j?@[@"Matrix Code",@"Katakana",@"ASCII",@"Binary",@"Hexadecimal"]:@[@"Automatic",@"30 FPS",@"60 FPS"]];
+            [menu addItemsWithTitles:j?@[@"Matrix Code",@"Katakana",@"ASCII",@"Binary",@"Hexadecimal"]:@[@"Automatic",@"30 FPS",@"60 FPS",@"45 FPS"]];
             menu.target=self;menu.action=@selector(selectOption:);
             [menu setAccessibilityLabel:caption.stringValue];
             [root addSubview:menu];if(j)glyphMenu=menu;else rateMenu=menu;
@@ -119,7 +119,7 @@
         hexField=[[NSTextField alloc]initWithFrame:NSMakeRect(320,122,134,24)];
         hexField.target=self;hexField.action=@selector(selectOption:);
         [hexField setAccessibilityLabel:@"Rain color hex code"];[root addSubview:hexField];
-        NSTextField *hint=[NSTextField labelWithString:@"Automatic uses 30 FPS in Low Power Mode or under thermal stress."];
+        NSTextField *hint=[NSTextField labelWithString:@"Auto: 30 FPS on battery, in Low Power Mode or under thermal stress."];
         hint.font=[NSFont systemFontOfSize:11];hint.textColor=NSColor.secondaryLabelColor;
         hint.frame=NSMakeRect(24,84,443,20);[root addSubview:hint];
         NSBox *line=[NSBox new]; line.boxType=NSBoxSeparator;
