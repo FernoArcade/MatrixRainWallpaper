@@ -3,9 +3,10 @@
 #import <CoreText/CoreText.h>
 #import <IOKit/ps/IOPowerSources.h>
 #include "Preset.h"
-@interface FAMetalRain : ScreenSaverView <MTKViewDelegate>
+#include "Themes.h"
+@interface FACodefall99View : ScreenSaverView <MTKViewDelegate>
 @end
-@implementation FAMetalRain {
+@implementation FACodefall99View {
     MTKView *surface;
     id<MTLCommandQueue> queue;
     id<MTLRenderPipelineState> pipeline;
@@ -25,6 +26,9 @@
     NSButton *seedBox;
     NSTextField *hexField;
     unsigned tint,oldTint;
+    int theme,oldTheme;
+    NSPopUpButton *themeMenu;
+    NSTextField *themeNote;
     int values[10],previous[10];
     NSWindow *sheet;
     NSSlider *sliders[10];
@@ -93,7 +97,7 @@
     desc.fragmentFunction=[lib newFunctionWithName:@"cachedRain"];
     cached=[gpu newRenderPipelineStateWithDescriptor:desc error:&error];
     cellPass=[gpu newComputePipelineStateWithFunction:[lib newFunctionWithName:@"makeCells"] error:&error];
-    if(!cached||!cellPass)NSLog(@"Alpha 3 fallback: %@",error);
+    if(!cached||!cellPass)NSLog(@"Reference fallback: %@",error);
     desc.fragmentFunction=[lib newFunctionWithName:@"highlights"];
     extract=[gpu newRenderPipelineStateWithDescriptor:desc error:&error];
     desc.fragmentFunction=[lib newFunctionWithName:@"soften"];
@@ -179,12 +183,17 @@
     }
     glow=glow&&scene&&bright&&temp;
     int offsets[]={0,190,96,111,111},counts[]={(int)count,66,94,2,16};
-    float params[32]={time,self.isPreview?MIN(1.,w/1600.):1.,counts[charset],locked?1999:seed,
+    float params[40]={time,self.isPreview?MIN(1.,w/1600.):1.,counts[charset],locked?1999:seed,
         values[0]*.01f,values[1]*.01f,values[2]*.01f,values[3],
         values[4]*.01f,values[5],values[6]*.01f,values[7],
         values[8],values[9]*.01f,offsets[charset],0,
         (tint>>16)/255.f,((tint>>8)&255)/255.f,(tint&255)/255.f,0};
     id<MTLCommandBuffer> cmd=[queue commandBuffer];
+    // Indices 5–7 hold grid dimensions. Two extra vectors carry the palette.
+    unsigned colors[]={themes[theme].accent,themes[theme].head};
+    for(int c=0;c<2;c++)for(int ch=0;ch<3;ch++)
+        params[32+c*4+ch]=((colors[c]>>(16-ch*8))&255)/255.f;
+    params[35]=theme;
     // Reserve two border cells for the stagger and subpixel rounding.
     NSUInteger total=0;
     for(int i=0;i<3;i++){

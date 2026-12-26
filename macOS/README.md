@@ -1,21 +1,55 @@
-# Matrix Rain Metal • Alpha 4
+# CODEFALL // 99
+**1999 nostalgia. 2077 attitude.**  
+FernoArcade · macOS · 1.0.0 Beta 1
 
-Unzip and keep the files together. On Apple Silicon open Preview.command to try the saver without installing it. Settings opens the live controls. Save persists your choices. Cancel reverts them. Restore Original 1999 and Save resets everything, including Automatic frame pacing. Alpha 4 shares Alpha 3 appearance preferences. Use Cancel to keep your saved choices.
+## Install and find Codefall 99 on macOS Tahoe
 
-Original 1999 uses three layers of Matrix Code, mint-white leaders, green trails, 25 px glyphs, 85% speed, 84% density, 80% glow, 24–57 row trails and a three-row head fade. The halo is computed from the rendered scene at quarter width and height. Zero glow bypasses those extra passes.
+**Already installed?** Select **Custom**, expand **Other → Show All**, then **scroll down again**. [Open the illustrated guide](Start-Here.html) in your browser.
 
-Choose Matrix Code, Katakana, ASCII, binary or hexadecimal. Enter a nonblack #RRGGBB color and press Return. Repeat pattern uses seed 1999 for repeatable launches at the same size and settings.
+1. Extract the ZIP into a writable folder. Keep the files together. Quit the standalone preview and System Settings. Double-click **Codefall 99.saver** and follow the installation prompts. Choose your account if asked.
+2. Open **System Settings → Wallpaper → Screen Saver…** beside Clock Appearance. Under **Use Screen Saver**, choose **Custom**.
+3. Scroll inside the screen saver panel past the aerials to **Other**. Click **Show All** on the right. The count varies. If it says **Show Less**, continue scrolling.
+4. Scroll down through the expanded tiles and select **Codefall 99**. Look for the name under the tile, which may show a generic blue swirl. **Matrix Rain Metal** is the older alpha.
+5. Scroll back to the top. Wait for the preview, click **Options…** beside Codefall 99, choose a **Theme**, click **Save**, then **Done**. Original 1999 is the default.
 
-Automatic targets 60 FPS on external power and 30 FPS on battery, in Low Power Mode, under thermal stress or in the small system preview. Manual modes target 30, 45 or 60. A 60 Hz panel can show uneven pacing at 45 FPS. Preview counts submitted frames.
+### Options is missing or clicking it does nothing
 
-Start with Test.command. It uses your saved appearance and forces seed 1999 in memory. It compares the original and cached shaders at two times at 2560×1600 and 480×270. Failure means more than 0.1% of RGB channels differ by over 3 levels or the mean difference exceeds 0.05 on a 0–255 scale. The timing test compares 40 matched pairs after warmup, then runs for ten seconds per cap offscreen. See Alpha4-Test.log. GPU command time excludes the desktop compositor.
+Click **Done**. With System Settings active, press **⌘Q** to quit completely. Reopen **System Settings → Wallpaper → Screen Saver…**, wait for the preview, confirm **Codefall 99** is selected and try **Options…** again. This restored the panel on our Tahoe test Mac without reinstalling.
 
-Thermal.command optionally runs three minutes at a 60 FPS cap and stops early if thermal pressure reaches serious. See Alpha4-Thermal.log. The first two thermal state values, 0 and 1, indicate nominal and fair. Stop with Control-C.
+If the tile itself is missing, reopen the same panel, select **Custom** and expand **Other** again. If needed, check in Finder for **Codefall 99.saver** in `~/Library/Screen Savers/` or `/Library/Screen Savers/` using **Go → Go to Folder…**.
 
-The new GPU compute pass stores per-cell color and glyph indices. Atlas sampling, compositing and bloom retain the Alpha 3 formulas. Oversized grids or allocation failure fall back to the original shader. The benchmark requires the optimized path.
+Beta 1 is ad hoc signed and has no Apple notarization. Built for testing on Apple Silicon, it can coexist with Alpha 4 and keeps separate preferences.
 
-After previewing, quit the preview and System Settings. Double-click Matrix Rain Metal.saver to install. It uses the same bundle identifier as previous versions and may replace them. Keep an earlier ZIP for rollback. Ad hoc signed development build, not notarized.
+## Start Codefall instantly with a Hot Corner (optional)
 
-Build on Apple Silicon with Apple Command Line Tools by running zsh macOS/build.command from the source root. Run clang macOS/Check.c -o /tmp/rain-check && /tmp/rain-check to verify settings.
+1. Select **Codefall 99** as your screen saver first. The shortcut starts whichever saver is selected.
+2. In **System Settings → Desktop & Dock**, scroll to the bottom and click **Hot Corners…**.
+3. Choose an unused corner marked **–**. The bottom left is a good choice if the bottom right already opens Quick Note.
+4. Select **Start Screen Saver**, then click **Done**. Move the pointer all the way into that corner to start the rain. Your idle timer stays the same.
 
-FernoArcade with ChatGPT and Codex. Based on FrostedxFlames/MatrixRainWallpaper and the Matrix-Code font by Rezmason. License notices are included. Independent Metal implementation with inspiration from Tripstack-Corp/rmatrix and DigitalChewie/ModernMatrixScreensaver.
+To avoid accidental starts, hold **Option (⌥)** while choosing **Start Screen Saver**. Then hold Option when moving the pointer into the corner. To remove the shortcut, choose **–** and click **Done**.
+
+## Preview and diagnostics
+
+**Preview.command** runs without installing. Use **Settings → Theme** to explore the presets. Save keeps your changes, Cancel reverts them and Restore Original 1999 resets sliders and frame pacing.
+
+Gallery.command renders ten small PNGs with the same seed and opens Theme Gallery. Test.command compares the reference and cached renderers, measures GPU time at 30, 45 and 60 FPS, and checks all themes. Thermal.command adds a three-minute run at 60 FPS. Measurements are offscreen. Automatic targets 30 FPS on battery, under thermal stress, in Low Power Mode or in the small system preview, and 60 FPS otherwise.
+
+## Themes
+
+- Original 1999 — Classic green, white-mint highlights and three layers of rain.
+- Neon District — Fast yellow rain against distant cyan signs.
+- Market After Dark — Pink and turquoise katakana crowd the skyline.
+- Badlands Dusk — Copper trails and distant blue light across wide open space.
+- Synthwave — Magenta streams fade to electric blue.
+- Black ICE — Rapid crimson hexadecimal bursts.
+- Ghost Protocol — Long, pale binary trails.
+- Night Drive — Orange to violet, a nod to Pacific Run.
+- Phosphor — Amber ASCII with a warm terminal glow.
+- Last Transmission — In memory of Kavinsky. Red taillights linger in midnight blue. A silent visual tribute.
+
+## Credits
+
+FernoArcade, developed with ChatGPT and Codex. Based on FrostedxFlames/MatrixRainWallpaper. Matrix-Code font by Rezmason. License notices are bundled. Other technical inspiration includes DigitalChewie/ModernMatrixScreensaver and Tripstack-Corp/rmatrix. Independent fan project. No game assets, recordings or music included.
+
+Build from source on Apple Silicon with Apple Command Line Tools using zsh macOS/build.command. Run clang macOS/Check.c -o /tmp/cf99check && /tmp/cf99check to verify the theme definitions.

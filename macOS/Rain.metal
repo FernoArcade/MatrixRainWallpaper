@@ -7,6 +7,24 @@ uint hashRain(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
     return x^(x>>16);
 }
+// Dual-color themes use stable stream IDs so colors do not flicker on mutation.
+inline float3 themedColor(float3 primary, float3 accent, uint theme, uint stream,
+                          float layerDepth, float tail, uint column) {
+    float chance=float(hashRain(stream+331u)%1000u)*.001f;
+    float weight=0.f;
+    switch(theme){
+        case 1: weight=layerDepth<.25f||chance<.21f?1.f:0.f; break;
+        case 2: weight=chance<.44f?1.f:.08f; break;
+        case 3: weight=layerDepth<.25f?.95f:.5f*tail; break;
+        case 4: weight=smoothstep(.04f,.80f,tail); break;
+        case 5: weight=tail*.85f; break;
+        case 6: weight=.7f*(1.f-layerDepth)+.25f*tail; break;
+        case 7: weight=smoothstep(.0f,.68f,tail); break;
+        case 8: weight=.65f*tail; break;
+        case 9: weight=layerDepth<.25f||hashRain(column/2u)%5u==0u?1.f:smoothstep(.15f,.76f,tail); break;
+    }
+    return mix(primary,accent,weight);
+}
 // Original 1999. Layer scales follow matrix_engine.h ComputeLayerSpec.
 fragment float4 rain(float4 p [[position]], constant float4 *uniforms [[buffer(0)]],
                      texture2d<float> atlas [[texture(0)]]) {
@@ -50,6 +68,12 @@ fragment float4 rain(float4 p [[position]], constant float4 *uniforms [[buffer(0
         float brightness=(.20+1.02*pow(t,1.25f))*(.70+.30*float(id%43)/42.);
         float3 color=tint*brightness*pow(1.0f-age/lengthRows,1.45f);
         float3 leader=stream%100<24?mix(tint,float3(1.35f),.87f):tint+.22f;
+        uint theme=uint(uniforms[8].w);
+        if(theme!=0u){
+            float3 body=themedColor(tint,uniforms[8].rgb,theme,stream,t,age/lengthRows,cell.x);
+            color=body*brightness*pow(1.f-age/lengthRows,1.45f);
+            leader=mix(body,uniforms[9].rgb,stream%100u<24u?.94f:.54f)+.12f;
+        }
         float fade=max(0.f,1.f-age/(1.f+tuning.x));
         color=mix(color,leader*(.65f+.95f*t),fade*fade);
         float pulse=1.0f+.09f*sin(phase*(1.7f+float(id%19)*.22f)+float(id%97));
@@ -129,6 +153,12 @@ kernel void makeCells(constant float4 *uniforms [[buffer(0)]],
         float brightness=(.20+1.02*pow(t,1.25f))*(.70+.30*float(id%43)/42.);
         float3 color=tint*brightness*pow(1.0f-age/lengthRows,1.45f);
         float3 leader=stream%100<24?mix(tint,float3(1.35f),.87f):tint+.22f;
+        uint theme=uint(uniforms[8].w);
+        if(theme!=0u){
+            float3 body=themedColor(tint,uniforms[8].rgb,theme,stream,t,age/lengthRows,cell.x);
+            color=body*brightness*pow(1.f-age/lengthRows,1.45f);
+            leader=mix(body,uniforms[9].rgb,stream%100u<24u?.94f:.54f)+.12f;
+        }
         float fade=max(0.f,1.f-age/(1.f+tuning.x));
         color=mix(color,leader*(.65f+.95f*t),fade*fade);
         float pulse=1.0f+.09f*sin(phase*(1.7f+float(id%19)*.22f)+float(id%97));

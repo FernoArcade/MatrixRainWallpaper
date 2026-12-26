@@ -1,8 +1,8 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
-codesign --verify --strict "Matrix Rain Metal.saver"
+codesign --verify --strict "Codefall 99.saver"
 set -o pipefail
-./RainTest 2>&1 | tee Alpha4-Test.log
-echo "PASS: Alpha 3 comparison within tolerance and animated Metal frames at 2560x1600 and 480x270"
+./RainTest 2>&1 | tee Codefall99-Test.log
+echo "PASS: Reference comparison within tolerance and animated Metal frames at 2560x1600 and 480x270"
 open Frame.png

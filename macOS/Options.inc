@@ -1,12 +1,13 @@
 - (ScreenSaverDefaults *)preferences {
-    return [ScreenSaverDefaults defaultsForModuleWithName:@"com.fernoarcade.matrixrainmetal"];
+    return [ScreenSaverDefaults defaultsForModuleWithName:@"io.github.fernoarcade.codefall99"];
 }
 - (void)loadOptions {
-    NSDictionary *saved=[[self preferences] dictionaryForKey:@"Appearance3"];
+    NSDictionary *saved=[[self preferences] dictionaryForKey:@"CodefallBeta1"];
     for(int i=0;i<10;i++){
         NSNumber *n=saved[@(controls[i].key)];
         values[i]=bounded(i,[n isKindOfClass:NSNumber.class]?n.doubleValue:controls[i].initial);
     }
+    theme=MAX(0,MIN(ThemeCount-1,[saved[@"theme"] intValue]));
     values[7]=MAX(values[5],values[7]);
     mode=MIN(3,MAX(0,[saved[@"mode"] intValue]));
     charset=MIN(4,MAX(0,[saved[@"glyphs"] intValue]));
@@ -20,7 +21,9 @@
 }
 - (BOOL)hasConfigureSheet { return YES; }
 - (void)refreshOptions {
-    BOOL original=!charset&&tint==0x09ff42;
+    BOOL original=charset==themes[theme].glyphs&&tint==themes[theme].primary;
+    [themeMenu selectItemAtIndex:theme];
+    themeNote.stringValue=@(themes[theme].note);
     [rateMenu selectItemAtIndex:mode];
     [glyphMenu selectItemAtIndex:charset];
     seedBox.state=locked;
@@ -28,9 +31,9 @@
     for(int i=0;i<10;i++){
         sliders[i].integerValue=values[i];
         readouts[i].stringValue=[NSString stringWithFormat:@"%d%s",values[i],controls[i].unit];
-        original &= values[i]==controls[i].initial;
+        original &= values[i]==themes[theme].settings[i];
     }
-    preset.stringValue=original?@"Original 1999":@"Custom";
+    preset.stringValue=original?@"":@"Edited";
 }
 - (void)adjust:(NSSlider *)sender {
     int i=(int)sender.tag;
@@ -56,40 +59,63 @@
     locked=seedBox.state==NSControlStateValueOn;
     [self refreshOptions];
 }
+- (void)applyTheme:(int)index {
+    if(index<0||index>=ThemeCount)return;
+    theme=index;
+    tint=themes[index].primary;
+    charset=themes[index].glyphs;
+    memcpy(values,themes[index].settings,sizeof values);
+    if(sheet)[self refreshOptions];
+}
+- (void)chooseTheme:(NSPopUpButton *)sender {
+    [self applyTheme:(int)sender.indexOfSelectedItem];
+}
 - (void)restorePreset:(id)sender {
-    mode=charset=locked=0;tint=0x09ff42;
+    mode=charset=locked=theme=0;tint=0x09ff42;
     for(int i=0;i<10;i++)values[i]=controls[i].initial;
     [self refreshOptions];
 }
 - (void)finishOptions:(NSButton *)sender {
     if(sender.tag){
         if(![self readColor])return;
-        NSMutableDictionary *state=[@{@"mode":@(mode),@"glyphs":@(charset),@"lock":@(locked),@"tint":@(tint)} mutableCopy];
+        NSMutableDictionary *state=[@{@"theme":@(theme),@"mode":@(mode),@"glyphs":@(charset),@"lock":@(locked),@"tint":@(tint)} mutableCopy];
         for(int i=0;i<10;i++)state[@(controls[i].key)]=@(values[i]);
         ScreenSaverDefaults *prefs=[self preferences];
-        [prefs setObject:state forKey:@"Appearance3"];
+        [prefs setObject:state forKey:@"CodefallBeta1"];
         [prefs synchronize];
-    } else {memcpy(values,previous,sizeof values);mode=oldMode;charset=oldCharset;locked=oldLocked;tint=oldTint;}
+    } else {memcpy(values,previous,sizeof values);theme=oldTheme;mode=oldMode;charset=oldCharset;locked=oldLocked;tint=oldTint;}
     [sheet.sheetParent endSheet:sheet returnCode:sender.tag?NSModalResponseOK:NSModalResponseCancel];
 }
 - (NSWindow *)configureSheet {
     [self loadOptions];
-    oldMode=mode;oldCharset=charset;oldLocked=locked;oldTint=tint;
+    oldTheme=theme;oldMode=mode;oldCharset=charset;oldLocked=locked;oldTint=tint;
     memcpy(previous,values,sizeof values);
     if(!sheet){
-        sheet=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,482,554)
+        sheet=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,482,608)
             styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-        sheet.title=@"Matrix Rain Metal";
+        sheet.title=@"CODEFALL // 99";
         NSView *root=sheet.contentView;
-        NSTextField *heading=[NSTextField labelWithString:@"Matrix Rain Metal"];
+        NSTextField *heading=[NSTextField labelWithString:@"CODEFALL // 99"];
         heading.font=[NSFont boldSystemFontOfSize:19];
-        heading.frame=NSMakeRect(24,508,240,26);
+        heading.frame=NSMakeRect(24,562,225,26);
         [root addSubview:heading];
         preset=[NSTextField labelWithString:@""];
-        preset.frame=NSMakeRect(270,510,186,20);
+        preset.frame=NSMakeRect(390,520,70,20);
         preset.alignment=NSTextAlignmentRight;
         preset.textColor=NSColor.secondaryLabelColor;
         [root addSubview:preset];
+        NSTextField *tagline=[NSTextField labelWithString:@"1999 nostalgia. 2077 attitude."];
+        tagline.frame=NSMakeRect(240,564,216,21);tagline.alignment=NSTextAlignmentRight;
+        tagline.textColor=NSColor.secondaryLabelColor;[root addSubview:tagline];
+        NSTextField *labelTheme=[NSTextField labelWithString:@"Theme"];
+        labelTheme.frame=NSMakeRect(24,521,106,22);[root addSubview:labelTheme];
+        themeMenu=[[NSPopUpButton alloc]initWithFrame:NSMakeRect(142,519,237,27) pullsDown:NO];
+        for(int i=0;i<ThemeCount;i++)[themeMenu addItemWithTitle:@(themes[i].name)];
+        themeMenu.target=self;themeMenu.action=@selector(chooseTheme:);
+        [themeMenu setAccessibilityLabel:@"Theme"];[root addSubview:themeMenu];
+        themeNote=[NSTextField labelWithString:@""];
+        themeNote.font=[NSFont systemFontOfSize:12];themeNote.textColor=NSColor.secondaryLabelColor;
+        themeNote.frame=NSMakeRect(24,495,435,20);[root addSubview:themeNote];
         for(int i=0;i<10;i++){
             int y=470-30*i;
             NSTextField *label=[NSTextField labelWithString:@(controls[i].name)];
@@ -109,7 +135,7 @@
             NSTextField *caption=[NSTextField labelWithString:j?@"Characters":@"Frame rate"];
             caption.frame=NSMakeRect(24,158-j*34,112,20);[root addSubview:caption];
             NSPopUpButton *menu=[[NSPopUpButton alloc]initWithFrame:NSMakeRect(142,155-j*34,165,27) pullsDown:NO];
-            [menu addItemsWithTitles:j?@[@"Matrix Code",@"Katakana",@"ASCII",@"Binary",@"Hexadecimal"]:@[@"Automatic",@"30 FPS",@"60 FPS",@"45 FPS"]];
+            [menu addItemsWithTitles:j?@[@"Classic Code",@"Katakana",@"ASCII",@"Binary",@"Hexadecimal"]:@[@"Automatic",@"30 FPS",@"60 FPS",@"45 FPS"]];
             menu.target=self;menu.action=@selector(selectOption:);
             [menu setAccessibilityLabel:caption.stringValue];
             [root addSubview:menu];if(j)glyphMenu=menu;else rateMenu=menu;
